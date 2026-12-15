@@ -1,0 +1,48 @@
+services:
+  web:
+    image: localhost:6001/kryuzban-01/probe:${VERSION}
+    environment:
+      MARKER: sitelab
+      APP_PORT: "5001"
+      DATABASE_URL: postgresql://postgres:lab@db:5432/lab
+    ports:
+      - "8003:5001"
+    networks: [net]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as u; u.urlopen('http://127.0.0.1:5001/notes', timeout=5)"
+      interval: 3s
+      retries: 3
+    deploy:
+      replicas: 2
+      update_config:
+        parallelism: 1
+        delay: 5s
+        order: start-first
+        failure_action: rollback
+        monitor: 20s
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: lab
+      POSTGRES_DB: lab
+    volumes:
+      - data:/var/lib/postgresql/data
+    networks: [net]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "localhost", "-U", "postgres"]
+      interval: 2s
+      retries: 30
+
+networks:
+  net:
+    ipam:
+      config:
+        - subnet: 10.21.0.0/24
+
+volumes:
+  data:
